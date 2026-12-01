@@ -25,3 +25,6 @@ dist-ssr
 
 # cache do Vite
 .vite
+
+# segredos (senha do banco e chave da API)
+.env

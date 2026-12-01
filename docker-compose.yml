@@ -1,0 +1,44 @@
+# Meu Cantinho completo: banco (Postgres), API e app.
+#   app: http://localhost:8088   |   API: http://localhost:3333   |   banco: localhost:5435
+# Subir: docker compose up -d --build   (copie .env.example para .env antes)
+name: meu-cantinho
+services:
+  db:
+    image: postgres:17.6-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cantinho}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: ${POSTGRES_DB:-cantinho}
+      TZ: America/Sao_Paulo
+    ports: ["${DB_BIND:-127.0.0.1}:5435:5432"]
+    volumes: [db_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cantinho} -d ${POSTGRES_DB:-cantinho}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ./server
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-cantinho}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-cantinho}
+      API_KEY: ${API_KEY:?defina API_KEY no .env}
+      PORT: 3333
+    # a IA central chama a API por aqui (com a chave)
+    ports: ["${API_BIND:-127.0.0.1}:3333:3333"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    build: .
+    restart: unless-stopped
+    environment:
+      API_KEY: ${API_KEY}
+    ports: ["${WEB_BIND:-127.0.0.1}:8088:80"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  db_data:
